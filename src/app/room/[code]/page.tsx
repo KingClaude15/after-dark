@@ -96,12 +96,14 @@ export default function RoomPage() {
         if (session.player === "1") updates.player1_name = session.name;
         if (session.player === "2") updates.player2_name = session.name;
 
-        await supabase.from("rooms").update(updates).eq("room_code", roomCode);
+        if (Object.keys(updates).length > 0) {
+          await supabase.from("rooms").update(updates).eq("room_code", roomCode);
+        }
 
         setState({
-          current_turn: existing.current_turn || "1",
-          mode: existing.mode || "pick",
-          heat: existing.heat,
+          current_turn: (existing.current_turn === "2" ? "2" : "1") as Player,
+          mode: (existing.mode as Mode) || "pick",
+          heat: existing.heat as HeatLevel | null,
           current_prompt: existing.current_prompt,
           current_prompt_id: existing.current_prompt_id,
           used_numbers: existing.used_numbers || [],
@@ -125,7 +127,18 @@ export default function RoomPage() {
           show_prompt: false,
         };
         await supabase.from("rooms").insert(newRoom);
-        setState({ ...defaultState, ...newRoom });
+
+        setState({
+          ...defaultState,
+          player1_name: newRoom.player1_name,
+          player2_name: newRoom.player2_name,
+          current_turn: "1",
+          mode: "pick",
+          used_numbers: [],
+          kisses_player1: 0,
+          kisses_player2: 0,
+          show_prompt: false,
+        });
       }
 
       setLoading(false);
@@ -145,9 +158,9 @@ export default function RoomPage() {
             const row = payload.new as any;
             if (!row) return;
             setState({
-              current_turn: row.current_turn || "1",
-              mode: row.mode || "pick",
-              heat: row.heat,
+              current_turn: (row.current_turn === "2" ? "2" : "1") as Player,
+              mode: (row.mode as Mode) || "pick",
+              heat: row.heat as HeatLevel | null,
               current_prompt: row.current_prompt,
               current_prompt_id: row.current_prompt_id,
               used_numbers: row.used_numbers || [],
@@ -230,7 +243,7 @@ export default function RoomPage() {
 
   const handlePass = async () => {
     if (!session) return;
-    const nextTurn = state.current_turn === "1" ? "2" : "1";
+    const nextTurn: Player = state.current_turn === "1" ? "2" : "1";
     const updates: any = {
       current_turn: nextTurn,
       current_prompt: null,
@@ -245,7 +258,7 @@ export default function RoomPage() {
   };
 
   const handleDone = async () => {
-    const nextTurn = state.current_turn === "1" ? "2" : "1";
+    const nextTurn: Player = state.current_turn === "1" ? "2" : "1";
     await updateRoom({
       current_turn: nextTurn,
       current_prompt: null,

@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #0a0014;
+  --foreground: #f5e6ff;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+}
+
+/* Smooth number buttons */
+.number-btn {
+  @apply transition-all duration-150 active:scale-95;
+}
+
+.number-btn:hover:not(:disabled) {
+  @apply brightness-110 scale-105;
+}
+
+.number-btn:disabled {
+  @apply opacity-30 cursor-not-allowed;
+}

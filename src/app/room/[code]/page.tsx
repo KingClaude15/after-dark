@@ -55,9 +55,9 @@ export default function RoomPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [state, setState] = useState<GameState>(defaultState);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [diceResult, setDiceResult] = useState<number | null>(null);
 
-  // Load local session
   useEffect(() => {
     const raw = localStorage.getItem("afterdark_session");
     if (!raw) {
@@ -76,103 +76,117 @@ export default function RoomPage() {
     }
   }, [roomCode, router]);
 
-  // Join or create room + subscribe to realtime
   useEffect(() => {
     if (!session || !roomCode) return;
 
     let channel: any;
 
     const init = async () => {
-      // Try to get existing room
-      const { data: existing } = await supabase
-        .from("rooms")
-        .select("*")
-        .eq("room_code", roomCode)
-        .single();
+      try {
+        setError(null);
 
-      if (existing) {
-        // Update player name
-        const updates: any = {};
-        if (session.player === "1") updates.player1_name = session.name;
-        if (session.player === "2") updates.player2_name = session.name;
+        const { data: existing, error: fetchError } = await supabase
+          .from("rooms")
+          .select("*")
+          .eq("room_code", roomCode)
+          .maybeSingle();
 
-        if (Object.keys(updates).length > 0) {
-          await supabase.from("rooms").update(updates).eq("room_code", roomCode);
+        if (fetchError) {
+          console.error("Fetch error:", fetchError);
+          setError("Database error: " + fetchError.message);
+          setLoading(false);
+          return;
         }
 
-        setState({
-          current_turn: (existing.current_turn === "2" ? "2" : "1") as Player,
-          mode: (existing.mode as Mode) || "pick",
-          heat: existing.heat as HeatLevel | null,
-          current_prompt: existing.current_prompt,
-          current_prompt_id: existing.current_prompt_id,
-          used_numbers: existing.used_numbers || [],
-          kisses_player1: existing.kisses_player1 || 0,
-          kisses_player2: existing.kisses_player2 || 0,
-          show_prompt: existing.show_prompt || false,
-          player1_name: existing.player1_name,
-          player2_name: existing.player2_name,
-        });
-      } else {
-        // Create new room
-        const newRoom = {
-          room_code: roomCode,
-          player1_name: session.player === "1" ? session.name : null,
-          player2_name: session.player === "2" ? session.name : null,
-          current_turn: "1",
-          mode: "pick",
-          used_numbers: [],
-          kisses_player1: 0,
-          kisses_player2: 0,
-          show_prompt: false,
-        };
-        await supabase.from("rooms").insert(newRoom);
+        if (existing) {
+          const updates: any = {};
+          if (session.player === "1") updates.player1_name = session.name;
+          if (session.player === "2") updates.player2_name = session.name;
 
-        setState({
-          ...defaultState,
-          player1_name: newRoom.player1_name,
-          player2_name: newRoom.player2_name,
-          current_turn: "1",
-          mode: "pick",
-          used_numbers: [],
-          kisses_player1: 0,
-          kisses_player2: 0,
-          show_prompt: false,
-        });
-      }
-
-      setLoading(false);
-
-      // Realtime subscription
-      channel = supabase
-        .channel(`room:${roomCode}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "rooms",
-            filter: `room_code=eq.${roomCode}`,
-          },
-          (payload) => {
-            const row = payload.new as any;
-            if (!row) return;
-            setState({
-              current_turn: (row.current_turn === "2" ? "2" : "1") as Player,
-              mode: (row.mode as Mode) || "pick",
-              heat: row.heat as HeatLevel | null,
-              current_prompt: row.current_prompt,
-              current_prompt_id: row.current_prompt_id,
-              used_numbers: row.used_numbers || [],
-              kisses_player1: row.kisses_player1 || 0,
-              kisses_player2: row.kisses_player2 || 0,
-              show_prompt: row.show_prompt || false,
-              player1_name: row.player1_name,
-              player2_name: row.player2_name,
-            });
+          if (Object.keys(updates).length > 0) {
+            await supabase.from("rooms").update(updates).eq("room_code", roomCode);
           }
-        )
-        .subscribe();
+
+          setState({
+            current_turn: (existing.current_turn === "2" ? "2" : "1") as Player,
+            mode: (existing.mode as Mode) || "pick",
+            heat: existing.heat as HeatLevel | null,
+            current_prompt: existing.current_prompt,
+            current_prompt_id: existing.current_prompt_id,
+            used_numbers: existing.used_numbers || [],
+            kisses_player1: existing.kisses_player1 || 0,
+            kisses_player2: existing.kisses_player2 || 0,
+            show_prompt: existing.show_prompt || false,
+            player1_name: existing.player1_name,
+            player2_name: existing.player2_name,
+          });
+        } else {
+          const newRoom = {
+            room_code: roomCode,
+            player1_name: session.player === "1" ? session.name : null,
+            player2_name: session.player === "2" ? session.name : null,
+            current_turn: "1",
+            mode: "pick",
+            used_numbers: [],
+            kisses_player1: 0,
+            kisses_player2: 0,
+            show_prompt: false,
+          };
+
+          const { error: insertError } = await supabase.from("rooms").insert(newRoom);
+
+          if (insertError) {
+            console.error("Insert error:", insertError);
+            setError("Could not create room: " + insertError.message);
+            setLoading(false);
+            return;
+          }
+
+          setState({
+            ...defaultState,
+            player1_name: newRoom.player1_name,
+            player2_name: newRoom.player2_name,
+          });
+        }
+
+        setLoading(false);
+
+        channel = supabase
+          .channel("room:" + roomCode)
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "rooms",
+              filter: "room_code=eq." + roomCode,
+            },
+            (payload) => {
+              const row = payload.new as any;
+              if (!row) return;
+              setState({
+                current_turn: (row.current_turn === "2" ? "2" : "1") as Player,
+                mode: (row.mode as Mode) || "pick",
+                heat: row.heat as HeatLevel | null,
+                current_prompt: row.current_prompt,
+                current_prompt_id: row.current_prompt_id,
+                used_numbers: row.used_numbers || [],
+                kisses_player1: row.kisses_player1 || 0,
+                kisses_player2: row.kisses_player2 || 0,
+                show_prompt: row.show_prompt || false,
+                player1_name: row.player1_name,
+                player2_name: row.player2_name,
+              });
+            }
+          )
+          .subscribe((status) => {
+            console.log("Realtime status:", status);
+          });
+      } catch (err: any) {
+        console.error("Init error:", err);
+        setError(err.message || "Failed to connect to room");
+        setLoading(false);
+      }
     };
 
     init();
@@ -185,10 +199,14 @@ export default function RoomPage() {
   const updateRoom = useCallback(
     async (updates: Partial<GameState>) => {
       if (!roomCode) return;
-      await supabase
+      const { error } = await supabase
         .from("rooms")
         .update({ ...updates, last_updated: new Date().toISOString() })
         .eq("room_code", roomCode);
+      if (error) {
+        console.error("Update room error:", error);
+        setError("Update failed: " + error.message);
+      }
     },
     [roomCode]
   );
@@ -197,10 +215,8 @@ export default function RoomPage() {
 
   const handlePickNumber = async (num: number) => {
     if (!isMyTurn || state.used_numbers.includes(num)) return;
-
     const q = getQuestionById(num);
-    const prompt = q ? q.text : `Question #${num}`;
-
+    const prompt = q ? q.text : "Question #" + num;
     await updateRoom({
       mode: "pick",
       used_numbers: [...state.used_numbers, num],
@@ -214,11 +230,9 @@ export default function RoomPage() {
     if (!isMyTurn) return;
     const roll = Math.floor(Math.random() * 6) + 1;
     setDiceResult(roll);
-
     const heats: HeatLevel[] = ["flirty", "flirty", "spicy", "spicy", "nasty", "explicit"];
     const heat = heats[roll - 1];
     const q = getRandomQuestion(heat);
-
     await updateRoom({
       mode: "dice",
       heat,
@@ -232,7 +246,6 @@ export default function RoomPage() {
     if (!isMyTurn || !state.heat) return;
     const q = getRandomQuestion(state.heat, type);
     if (!q) return;
-
     await updateRoom({
       mode: "tod",
       current_prompt: q.text,
@@ -252,7 +265,6 @@ export default function RoomPage() {
     };
     if (session.player === "1") updates.kisses_player1 = state.kisses_player1 + 1;
     if (session.player === "2") updates.kisses_player2 = state.kisses_player2 + 1;
-
     await updateRoom(updates);
     setDiceResult(null);
   };
@@ -299,8 +311,9 @@ export default function RoomPage() {
 
   if (loading || !session) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0a0014]">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#0a0014] gap-4">
         <p className="text-purple-300">Connecting to room...</p>
+        {error && <p className="text-red-400 text-sm max-w-md text-center px-4">{error}</p>}
       </div>
     );
   }
@@ -308,7 +321,12 @@ export default function RoomPage() {
   return (
     <main className="min-h-screen bg-gradient-to-b from-[#0a0014] via-[#1a002e] to-[#2a004a] px-4 py-8">
       <div className="max-w-2xl mx-auto">
-        {/* Header */}
+        {error && (
+          <div className="mb-4 p-3 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-sm text-center">
+            {error}
+          </div>
+        )}
+
         <div className="text-center mb-6">
           <h1 className="font-serif text-4xl text-white">After Dark</h1>
           <p className="text-purple-300/70 text-sm mt-1">
@@ -316,7 +334,6 @@ export default function RoomPage() {
           </p>
         </div>
 
-        {/* Room info */}
         <div className="flex items-center justify-between mb-4 text-sm">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-green-400"></span>
@@ -335,10 +352,9 @@ export default function RoomPage() {
           </button>
         </div>
 
-        {/* Turn + kisses */}
         <div className="mb-6">
-          <p className={`text-lg font-medium ${isMyTurn ? "text-yellow-400" : "text-purple-300"}`}>
-            {isMyTurn ? "Your turn" : `Player ${state.current_turn}'s turn`}
+          <p className={"text-lg font-medium " + (isMyTurn ? "text-yellow-400" : "text-purple-300")}>
+            {isMyTurn ? "Your turn" : "Player " + state.current_turn + "'s turn"}
           </p>
           <p className="text-sm text-purple-300/70 mt-1">
             Kisses owed: {session.name} (
@@ -347,33 +363,32 @@ export default function RoomPage() {
           </p>
         </div>
 
-        {/* Mode tabs */}
         <div className="flex gap-2 mb-6">
           {(["pick", "dice", "tod"] as Mode[]).map((m) => (
             <button
               key={m}
               onClick={() => setMode(m)}
               disabled={!isMyTurn}
-              className={`flex-1 py-2.5 rounded-xl font-medium text-sm transition-all ${
-                state.mode === m
+              className={
+                "flex-1 py-2.5 rounded-xl font-medium text-sm transition-all " +
+                (state.mode === m
                   ? "bg-pink-500 text-white"
-                  : "bg-white/5 border border-white/10 text-white/80 hover:bg-white/10 disabled:opacity-40"
-              }`}
+                  : "bg-white/5 border border-white/10 text-white/80 hover:bg-white/10 disabled:opacity-40")
+              }
             >
               {m === "pick" ? "Pick a number" : m === "dice" ? "Roll dice" : "Truth or dare"}
             </button>
           ))}
         </div>
 
-        {/* Prompt display */}
         {state.show_prompt && state.current_prompt && (
           <div className="mb-8 p-6 rounded-2xl bg-white/5 border border-pink-500/30 text-center">
             <p className="text-xs uppercase tracking-wider text-pink-400 mb-3">
               {state.mode === "dice" && diceResult
-                ? `Rolled ${diceResult} · ${state.heat}`
+                ? "Rolled " + diceResult + " · " + state.heat
                 : state.mode === "tod"
-                ? `${state.heat} · Truth or Dare`
-                : `Question #${state.current_prompt_id}`}
+                ? state.heat + " · Truth or Dare"
+                : "Question #" + state.current_prompt_id}
             </p>
             <p className="text-xl md:text-2xl text-white leading-relaxed font-medium">
               {state.current_prompt}
@@ -395,7 +410,6 @@ export default function RoomPage() {
           </div>
         )}
 
-        {/* Pick a number grid */}
         {state.mode === "pick" && !state.show_prompt && (
           <div>
             <p className="text-sm text-purple-300/70 mb-4 text-center">
@@ -409,11 +423,12 @@ export default function RoomPage() {
                     key={n}
                     disabled={!isMyTurn || used}
                     onClick={() => handlePickNumber(n)}
-                    className={`aspect-square rounded-lg text-xs sm:text-sm font-medium transition-all ${
-                      used
+                    className={
+                      "aspect-square rounded-lg text-xs sm:text-sm font-medium transition-all " +
+                      (used
                         ? "bg-white/5 text-white/20"
-                        : "bg-gradient-to-br from-pink-500 to-pink-600 text-white hover:from-pink-400 hover:to-pink-500 active:scale-95"
-                    }`}
+                        : "bg-gradient-to-br from-pink-500 to-pink-600 text-white hover:from-pink-400 hover:to-pink-500 active:scale-95")
+                    }
                   >
                     {n}
                   </button>
@@ -431,7 +446,6 @@ export default function RoomPage() {
           </div>
         )}
 
-        {/* Roll dice */}
         {state.mode === "dice" && !state.show_prompt && (
           <div className="text-center py-12">
             <p className="text-purple-300/80 mb-6">
@@ -447,7 +461,6 @@ export default function RoomPage() {
           </div>
         )}
 
-        {/* Truth or Dare */}
         {state.mode === "tod" && !state.show_prompt && (
           <div className="space-y-6">
             <p className="text-center text-purple-300/80 text-sm">
@@ -459,11 +472,12 @@ export default function RoomPage() {
                   key={h}
                   onClick={() => setHeat(h)}
                   disabled={!isMyTurn}
-                  className={`py-3 rounded-xl font-medium capitalize transition-all ${
-                    state.heat === h
+                  className={
+                    "py-3 rounded-xl font-medium capitalize transition-all " +
+                    (state.heat === h
                       ? "bg-yellow-400 text-black"
-                      : "bg-white/5 border border-white/10 text-white hover:bg-white/10 disabled:opacity-40"
-                  }`}
+                      : "bg-white/5 border border-white/10 text-white hover:bg-white/10 disabled:opacity-40")
+                  }
                 >
                   {h}
                 </button>
@@ -490,7 +504,6 @@ export default function RoomPage() {
           </div>
         )}
 
-        {/* End game */}
         <div className="mt-10 text-center">
           <button
             onClick={handleEndGame}
@@ -500,7 +513,6 @@ export default function RoomPage() {
           </button>
         </div>
 
-        {/* House rules */}
         <div className="mt-8 pt-6 border-t border-white/5">
           <p className="text-xs text-purple-300/50 leading-relaxed text-center max-w-lg mx-auto">
             House rules: 21+ only. Pass anytime, it costs a kiss owed when you meet.

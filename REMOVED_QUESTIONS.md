@@ -1,0 +1,25 @@
+# Removed repeated questions (Advanced)
+
+- 32: Wanna kiss me?
+- 34: Wanna date me?
+- 50: Wat year did u have ur first sex
+- 93: How much do you enjoy sex
+- 100: Will you fuck me?
+- 106: How much do you love sex.
+- 127: Is it okay if I kiss you?
+- 157: Do you love me? How much?
+- 161: What are you wearing?
+- 181: When was the last time you masturbated?
+- 196: What’s your biggest sexual fear?
+- 205: If u were to choose a sex time for both of us, how long will that be?
+- 222: Hw will u like to be sex on your first sex
+- 224: If I was with you right now, what would you do with me?
+- 261: What would you do if I come to you naked?
+- 291: If you could choose anything on my body to see right now what would it be?
+- 297: What do you think is the sexiest thing about my body?
+- 299: How would you start with me if I was in your bed right now?
+- 322: What would you do if I put my hands under your shirt?
+- 340: Does talking dirty turn you on, and do you want to try it with me?
+- 361: Do you think I’m sexy?
+- 363: Do you like it when people can hear us having sex?
+- 376: Do you ever just want to tear off my clothes?

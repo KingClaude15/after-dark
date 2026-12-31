@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "After Dark",
-  description: "Live private game for two. 21+ only.",
+  description: "Start sweet. Go deeper when you are both ready. Private live game for two. 21+ only.",
 };
 
 export default function RootLayout({

@@ -49,7 +49,7 @@ export default function Home() {
             After Dark
           </h1>
           <p className="mt-3 text-purple-300/80 text-sm md:text-base">
-            Live: you both see the same game at the same time.
+            Start sweet. Go deeper when you&apos;re both ready.
           </p>
         </div>
 

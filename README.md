@@ -13,7 +13,7 @@ When both of you are ready, unlock the original **After Dark** advanced mode.
   - **Sweet Start** (default) — 95 soft, fun, romantic & real-life questions
   - **After Dark** (advanced) — original heat levels + Truth/Dare + dice
 - Sweet gameplay: pick a number → partner answers → you judge correct/wrong  
-  → correct = you owe them a kiss
+  → answering costs nothing; passing means you owe a kiss
 - Scorecard at the end (rounds played, kisses owed) — downloadable as proof
 - Both players must agree before unlocking advanced content
 - Kisses owed counter
@@ -97,8 +97,8 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 3. On your turn, pick a number (1–95)
 4. The other person answers the question
 5. You decide if the answer is correct / honest
-   - Correct → **you owe them a kiss**
-   - Not quite → no kiss
+   - Correct or not quite → no kiss
+   - Pass instead of answering → **you owe them a kiss**
 6. When you both feel ready, each of you taps “Yes, I want more fun”
 7. Unlock **After Dark** for the original hotter content
 
